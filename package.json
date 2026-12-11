@@ -1,0 +1,6 @@
+{
+  "name": "codegeist-2026",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --experimental-strip-types --test tests/*.test.ts" }
+}
