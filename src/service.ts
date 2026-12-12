@@ -29,6 +29,8 @@ export interface KV {
 export interface Confluence {
   spaceId(key: string): Promise<string | null>;
   createPage(spaceId: string, title: string, storage: string): Promise<{ id: string; url: string }>;
+  /** False once the page has been deleted or moved to the trash. */
+  pageExists?(id: string): Promise<boolean>;
 }
 
 const K = (key: string) => `inc:${key}`;
@@ -158,11 +160,12 @@ export async function similarTo(kv: KV, key: string, limit = 5): Promise<Similar
     .map(m => ({ ...m, summary: title.get(m.key) ?? "" }));
 }
 
-/** Writes the investigation (or RCA) draft in Confluence once; asking again returns the same page. */
+/** Writes the investigation (or RCA) draft in Confluence once; asking again returns the same page,
+ *  unless that page was deleted, in which case a fresh draft is written. */
 export async function draftInvestigation(kv: KV, conf: Confluence, key: string): Promise<{ id: string; url: string; created: boolean }> {
   const s = await kv.get<Stored>(K(key));
   if (!s) throw new Error(`No incident ${key}`);
-  if (s.page) return { ...s.page, created: false };
+  if (s.page && (!conf.pageExists || await conf.pageExists(s.page.id))) return { ...s.page, created: false };
   if (!s.type) throw new Error("Set the incident type first: the draft differs for sentinel events");
   const set = await settings(kv);
   const spaceId = await conf.spaceId(set.spaceKey);
@@ -172,6 +175,14 @@ export async function draftInvestigation(kv: KV, conf: Confluence, key: string):
   s.page = page;
   await kv.set(K(key), s);
   return { ...page, created: true };
+}
+
+/** Drops the link to a draft page someone deleted in Confluence, so the panel offers to write it again. */
+export async function forgetDeletedDraft(kv: KV, conf: Confluence, s: Stored): Promise<Stored> {
+  if (!s.page || !conf.pageExists || await conf.pageExists(s.page.id)) return s;
+  delete s.page;
+  await kv.set(K(s.key), s);
+  return s;
 }
 
 /** Short plain-text answers for the Rovo agent. */

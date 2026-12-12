@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { adfText, recordIssue, triage, queue, similarTo, draftInvestigation, view, describe, type KV, type Confluence, type Stored } from "../src/service.ts";
+import { adfText, recordIssue, triage, queue, similarTo, draftInvestigation, forgetDeletedDraft, view, describe, type KV, type Confluence, type Stored } from "../src/service.ts";
 
 function memKV(): KV & { data: Map<string, unknown> } {
   const data = new Map<string, unknown>();
@@ -103,6 +103,26 @@ test("drafts the Confluence page once, in the configured space", async () => {
   await kv.set("settings", { spaceKey: "NOPE" });
   await recordIssue(kv, issue("PS-9", "x", "y")); await triage(kv, "PS-9", { type: "KNC" });
   await assert.rejects(draftInvestigation(kv, conf, "PS-9"), /No Confluence space with key NOPE/);
+});
+
+test("writes a fresh draft when the old page was deleted", async () => {
+  const kv = memKV();
+  const live = new Set<string>(); let n = 0;
+  const conf: Confluence = {
+    async spaceId() { return "98"; },
+    async createPage() { const id = String(++n); live.add(id); return { id, url: `https://x.atlassian.net/wiki/pages/${id}` }; },
+    async pageExists(id) { return live.has(id); },
+  };
+  await recordIssue(kv, issue("PS-3", "Fall", "fell in the bathroom")); await triage(kv, "PS-3", { type: "KTD" });
+  const a = await draftInvestigation(kv, conf, "PS-3");
+  assert.equal((await draftInvestigation(kv, conf, "PS-3")).id, a.id);
+  live.delete(a.id);
+  const c = await draftInvestigation(kv, conf, "PS-3");
+  assert.deepEqual([c.created, c.id], [true, "2"]);
+  live.delete(c.id);
+  const s = await forgetDeletedDraft(kv, conf, (await kv.get<Stored>("inc:PS-3"))!);
+  assert.equal(s.page, undefined);
+  assert.equal((await kv.get<Stored>("inc:PS-3"))!.page, undefined);
 });
 
 test("the agent's summary names sources and never repeats patient details", async () => {

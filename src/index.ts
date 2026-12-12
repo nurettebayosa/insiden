@@ -5,7 +5,7 @@ import Resolver from "@forge/resolver";
 import api, { route } from "@forge/api";
 import { kvs, WhereConditions } from "@forge/kvs";
 import {
-  recordIssue, triage, queue, similarTo, draftInvestigation, view, describe, settings,
+  recordIssue, triage, queue, similarTo, draftInvestigation, forgetDeletedDraft, view, describe, settings,
   type KV, type Confluence, type Stored, type Triage, type AppSettings,
 } from "./service";
 import { isZone } from "./time";
@@ -45,6 +45,12 @@ const confluence: Confluence = {
     const page = await r.json();
     return { id: String(page.id), url: `${page._links?.base ?? ""}${page._links?.webui ?? ""}` };
   },
+  async pageExists(id) {
+    const r = await api.asApp().requestConfluence(route`/wiki/api/v2/pages/${id}`);
+    if (r.status === 404) return false;
+    if (!r.ok) return true; // Unsure: keep the link rather than write a second draft.
+    return (await r.json()).status === "current";
+  },
 };
 
 async function issueFields(key: string) {
@@ -63,7 +69,7 @@ const resolver = new Resolver();
 const issueKey = (context: any): string => context?.extension?.issue?.key;
 
 resolver.define("getIncident", async ({ context }) => {
-  const s = await ensure(issueKey(context));
+  const s = await forgetDeletedDraft(kv, confluence, await ensure(issueKey(context)));
   return view(s, new Date(), await settings(kv));
 });
 resolver.define("saveTriage", async ({ payload, context }) => {
