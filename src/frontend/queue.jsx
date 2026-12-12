@@ -82,7 +82,6 @@ function Queue() {
   return (
     <Stack space="space.300">
       <Stack space="space.100">
-        <Heading as="h2" size="medium">Incident deadlines</Heading>
         <Text>{rows === null ? "Loading…" : `${open.length} open: ${overdue} overdue, ${day} due within 24 hours${noClock ? `, ${noClock} high-risk without a timeline (set one below)` : ""}. Most urgent first.`}</Text>
       </Stack>
       <DynamicTable head={head} rows={tableRows} isLoading={rows === null} rowsPerPage={20} emptyView={<Text>No incidents yet. New requests appear here as soon as they are filed.</Text>} />

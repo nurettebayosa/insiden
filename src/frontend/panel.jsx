@@ -15,7 +15,7 @@ function When({ id, label, date, time, onChange }) {
       <Label labelFor={`${id}-date`}>{label}</Label>
       <Inline space="space.100">
         <DatePicker id={`${id}-date`} value={date} onChange={v => onChange(v, time)} />
-        <TimePicker id={`${id}-time`} value={time} onChange={v => onChange(date, v)} />
+        <TimePicker id={`${id}-time`} timeIsEditable value={time} onChange={v => onChange(date, v)} />
       </Inline>
     </Box>
   );

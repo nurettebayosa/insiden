@@ -1,0 +1,106 @@
+[
+  {
+    "key": "PS-5",
+    "summary": "Insulin given twice on the evening round",
+    "type": "KTD",
+    "unit": "Ward 5 (internal medicine)",
+    "grading": "green",
+    "occurredAt": "2026-12-09T11:26:51.259Z",
+    "paper": true,
+    "reportedAt": "2026-12-09T13:26:51.259Z",
+    "gradedAt": "2026-12-09T16:26:51.259Z"
+  },
+  {
+    "key": "PS-8",
+    "summary": "Insulin nearly given twice after handover",
+    "type": "KNC",
+    "unit": "Ward 5 (internal medicine)",
+    "grading": "blue",
+    "occurredAt": "2026-12-11T13:26:51.259Z",
+    "paper": false
+  },
+  {
+    "key": "PS-7",
+    "summary": "Wrong side marked for knee arthroscopy",
+    "type": "KNC",
+    "unit": "Operating theatre",
+    "grading": "yellow",
+    "occurredAt": "2026-12-11T03:26:51.259Z",
+    "paper": true,
+    "reportedAt": "2026-12-11T05:26:51.259Z",
+    "gradedAt": "2026-12-11T08:26:51.259Z"
+  },
+  {
+    "key": "PS-6",
+    "summary": "Patient fell on the way to the bathroom",
+    "type": "KTD",
+    "unit": "Ward 2 (surgery)",
+    "grading": "green",
+    "occurredAt": "2026-12-10T07:26:51.259Z",
+    "paper": true,
+    "reportedAt": "2026-12-10T09:26:51.259Z",
+    "gradedAt": "2026-12-10T12:26:51.259Z"
+  },
+  {
+    "key": "PS-10",
+    "summary": "Unexpected death after transfusion",
+    "type": "SENTINEL",
+    "unit": "ICU",
+    "wideImpact": false,
+    "occurredAt": "2026-12-12T03:26:51.259Z",
+    "paper": false
+  },
+  {
+    "key": "PS-4",
+    "summary": "Expired IV fluid found on the emergency trolley",
+    "type": "KPC",
+    "unit": "Emergency department",
+    "grading": "blue",
+    "occurredAt": "2026-12-08T05:26:51.259Z",
+    "paper": true,
+    "reportedAt": "2026-12-08T07:26:51.259Z",
+    "gradedAt": "2026-12-08T10:26:51.259Z"
+  },
+  {
+    "key": "PS-3",
+    "summary": "Allergy band missing on admission",
+    "type": "KNC",
+    "unit": "Ward 5 (internal medicine)",
+    "grading": "blue",
+    "occurredAt": "2026-12-06T13:26:51.259Z",
+    "paper": true,
+    "reportedAt": "2026-12-06T15:26:51.259Z",
+    "gradedAt": "2026-12-06T18:26:51.259Z"
+  },
+  {
+    "key": "PS-9",
+    "summary": "Feeding tube connected to IV line",
+    "type": "KTC",
+    "unit": "Neonatal unit",
+    "grading": "red",
+    "occurredAt": "2026-12-11T23:26:51.259Z",
+    "paper": false
+  },
+  {
+    "key": "PS-2",
+    "summary": "Lab result sent to the wrong ward",
+    "type": "KTC",
+    "unit": "Laboratory",
+    "grading": "blue",
+    "occurredAt": "2026-11-25T17:26:51.259Z",
+    "paper": true,
+    "reportedAt": "2026-11-25T19:26:51.259Z",
+    "gradedAt": "2026-11-25T22:26:51.259Z"
+  },
+  {
+    "key": "PS-1",
+    "summary": "Insulin pen shared between two patients",
+    "type": "KNC",
+    "unit": "Ward 3 (internal medicine)",
+    "grading": "green",
+    "occurredAt": "2026-11-04T21:26:51.259Z",
+    "paper": true,
+    "reportedAt": "2026-11-04T23:26:51.259Z",
+    "gradedAt": "2026-11-05T02:26:51.259Z"
+  }
+]
