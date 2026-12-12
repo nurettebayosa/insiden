@@ -1,0 +1,93 @@
+import React, { useEffect, useState } from "react";
+import ForgeReconciler, { Button, DynamicTable, Heading, Inline, Label, Link, Lozenge, SectionMessage, Stack, Text, Textfield } from "@forge/react";
+import { invoke } from "@forge/bridge";
+import { StateLozenge, relative, when } from "./shared.jsx";
+
+const head = {
+  cells: [
+    { key: "key", content: "Request" },
+    { key: "what", content: "What happened" },
+    { key: "type", content: "Type" },
+    { key: "unit", content: "Unit" },
+    { key: "next", content: "Next deadline" },
+  ],
+};
+
+function Settings() {
+  const [s, setS] = useState(null);
+  const [msg, setMsg] = useState(null);
+  useEffect(() => { invoke("getSettings").then(setS); }, []);
+  if (!s) return null;
+  const save = async () => {
+    try { setS(await invoke("saveSettings", s)); setMsg("Saved."); } catch (e) { setMsg(e.message); }
+  };
+  return (
+    <Stack space="space.100">
+      <Heading as="h3" size="small">Settings</Heading>
+      <Text size="small">Blue (7 days), green (14 days) and sentinel (45 days) timelines come from the accreditation instrument and can't be changed here. National rules set no timeline for yellow and red, so your hospital sets them.</Text>
+      <Inline space="space.200" shouldWrap>
+        <Stack space="space.050">
+          <Label labelFor="set-yellow">Yellow investigation, hours</Label>
+          <Textfield id="set-yellow" type="number" value={s.yellowHours ?? ""} onChange={e => setS({ ...s, yellowHours: e.target.value })} placeholder="Not set" />
+        </Stack>
+        <Stack space="space.050">
+          <Label labelFor="set-red">Red investigation, hours</Label>
+          <Textfield id="set-red" type="number" value={s.redHours ?? ""} onChange={e => setS({ ...s, redHours: e.target.value })} placeholder="Not set" />
+        </Stack>
+        <Stack space="space.050">
+          <Label labelFor="set-space">Confluence space key for drafts</Label>
+          <Textfield id="set-space" value={s.spaceKey} onChange={e => setS({ ...s, spaceKey: e.target.value })} />
+        </Stack>
+      </Inline>
+      <Inline space="space.100" alignBlock="center"><Button onClick={save}>Save settings</Button>{msg && <Text>{msg}</Text>}</Inline>
+    </Stack>
+  );
+}
+
+function Queue() {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => { invoke("getQueue").then(setRows).catch(e => setError(e.message)); }, []);
+
+  if (error) return <SectionMessage appearance="error" title="Couldn't load the incidents"><Text>{error}</Text></SectionMessage>;
+
+  const now = Date.now();
+  const open = (rows ?? []).filter(v => v.nextDue);
+  const overdue = open.filter(v => Date.parse(v.nextDue) < now).length;
+  const day = open.filter(v => Date.parse(v.nextDue) >= now && Date.parse(v.nextDue) - now < 24 * 3600_000).length;
+
+  const tableRows = (rows ?? []).map(v => {
+    const d = v.deadlines.find(x => x.due === v.nextDue);
+    return {
+      key: v.key,
+      cells: [
+        { key: "key", content: <Link href={`/browse/${v.key}`}>{v.key}</Link> },
+        { key: "what", content: v.summary },
+        { key: "type", content: v.type ? `${v.type}${v.grading ? `, ${v.grading}` : ""}` : <Lozenge appearance="new">To verify</Lozenge> },
+        { key: "unit", content: v.unit || "Not set" },
+        {
+          key: "next",
+          content: d ? (
+            <Stack space="space.025">
+              <Inline space="space.100" alignBlock="center"><StateLozenge state={d.state} hoursLeft={d.hoursLeft} /><Text>{relative(d.due, now)}</Text></Inline>
+              <Text size="small">{d.label}, {when(d.due)}</Text>
+            </Stack>
+          ) : <Lozenge appearance="success">All done</Lozenge>,
+        },
+      ],
+    };
+  });
+
+  return (
+    <Stack space="space.300">
+      <Stack space="space.100">
+        <Heading as="h2" size="medium">Incident deadlines</Heading>
+        <Text>{rows === null ? "Loading…" : `${open.length} open: ${overdue} overdue, ${day} due within 24 hours. Most urgent first.`}</Text>
+      </Stack>
+      <DynamicTable head={head} rows={tableRows} isLoading={rows === null} rowsPerPage={20} emptyView={<Text>No incidents yet. New requests appear here as soon as they are filed.</Text>} />
+      <Settings />
+    </Stack>
+  );
+}
+
+ForgeReconciler.render(<React.StrictMode><Queue /></React.StrictMode>);

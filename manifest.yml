@@ -1,0 +1,120 @@
+# Insiden: patient-safety incident deadlines for Jira Service Management, with a Rovo agent.
+# app.id is filled in by `forge register` once the developer account exists.
+modules:
+  trigger:
+    - key: incident-created
+      function: onCreated
+      events:
+        - avi:jira:created:issue
+  jira:issuePanel:
+    - key: incident-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: Patient-safety incident
+      icon: resource:icons;incident.svg
+  jiraServiceManagement:queuePage:
+    - key: incident-queue
+      resource: queue
+      resolver:
+        function: resolver
+      render: native
+      title: Incident deadlines
+  rovo:agent:
+    - key: safety-analyst
+      name: Patient safety analyst
+      description: Tracks the legal deadlines of patient-safety incidents, finds repeats, and drafts the investigation page.
+      icon: resource:icons;incident.svg
+      prompt: resource:prompts;agent-prompt.txt
+      conversationStarters:
+        - Which incidents are due in the next 48 hours?
+        - Has this incident happened before?
+        - Draft the investigation page for this incident
+      actions:
+        - incident-status
+        - similar-incidents
+        - due-soon
+        - draft-investigation
+  action:
+    - key: incident-status
+      name: Incident status
+      function: actStatus
+      actionVerb: GET
+      description: |
+        Get one incident's type, grading, unit, every deadline with its legal source, and what is still missing.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: "The Jira key of the incident request, for example PS-12"
+    - key: similar-incidents
+      name: Similar incidents
+      function: actSimilar
+      actionVerb: GET
+      description: |
+        Find earlier incidents that look like this one (same unit, same type, shared words) and say why they match.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: "The Jira key of the incident request, for example PS-12"
+    - key: due-soon
+      name: Incidents due soon
+      function: actDueSoon
+      actionVerb: GET
+      description: |
+        List open incidents whose next deadline falls within the given number of hours, and any that are overdue.
+      inputs:
+        hours:
+          title: Hours ahead
+          type: integer
+          required: false
+          description: "How many hours ahead to look. Defaults to 48."
+    - key: draft-investigation
+      name: Draft investigation page
+      function: actDraft
+      actionVerb: CREATE
+      description: |
+        Create the simple-investigation or root-cause-analysis draft page in Confluence for one incident.
+        The page holds the facts, the deadlines with sources and similar incidents; causes are left for the team.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: "The Jira key of the incident request, for example PS-12"
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: onCreated
+      handler: index.onCreated
+    - key: actStatus
+      handler: index.actStatus
+    - key: actSimilar
+      handler: index.actSimilar
+    - key: actDueSoon
+      handler: index.actDueSoon
+    - key: actDraft
+      handler: index.actDraft
+resources:
+  - key: panel
+    path: src/frontend/panel.jsx
+  - key: queue
+    path: src/frontend/queue.jsx
+  - key: prompts
+    path: prompts
+  - key: icons
+    path: static/icons
+app:
+  id: ari:cloud:ecosystem::app/to-be-registered
+  runtime:
+    name: nodejs24.x
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - read:space:confluence
+    - write:page:confluence

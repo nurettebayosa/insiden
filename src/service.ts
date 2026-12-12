@@ -1,0 +1,161 @@
+// What the app does, without Forge: the resolvers, the issue trigger and the Rovo actions all call
+// these functions with real storage and product APIs; the tests call them with fakes.
+
+import { deadlines, next, status, DEFAULT_SETTINGS, type Grading, type Incident, type IncidentType, type Settings } from "./rules.ts";
+import { similar, type Match, type Past } from "./similar.ts";
+import { scan, redact, type Finding } from "./privacy.ts";
+import { draftPage, draftTitle, type Report } from "./draft.ts";
+
+/** One incident as the app keeps it (dates as ISO strings, so it stores as JSON). */
+export type Stored = {
+  key: string; issueId: string; summary: string; story: string; immediateAction?: string;
+  unit: string; type?: IncidentType; wideImpact?: boolean;
+  occurredAt: string; reportedAt: string; grading?: Grading; gradedAt?: string; investigatedAt?: string;
+  findings: Finding[]; page?: { id: string; url: string };
+};
+
+export type AppSettings = Settings & { spaceKey: string };
+export const DEFAULT_APP_SETTINGS: AppSettings = { ...DEFAULT_SETTINGS, spaceKey: "PS" };
+
+export interface KV {
+  get<T>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown): Promise<void>;
+  /** Every value whose key starts with the prefix. */
+  list<T>(prefix: string): Promise<T[]>;
+}
+export interface Confluence {
+  spaceId(key: string): Promise<string | null>;
+  createPage(spaceId: string, title: string, storage: string): Promise<{ id: string; url: string }>;
+}
+
+const K = (key: string) => `inc:${key}`;
+
+export async function settings(kv: KV): Promise<AppSettings> {
+  return { ...DEFAULT_APP_SETTINGS, ...((await kv.get<Partial<AppSettings>>("settings")) ?? {}) };
+}
+
+/** Plain text from an Atlassian Document Format value (or a plain string). */
+export function adfText(v: unknown): string {
+  if (v == null) return "";
+  if (typeof v === "string") return v;
+  const out: string[] = [];
+  const walk = (n: any) => {
+    if (!n || typeof n !== "object") return;
+    if (n.type === "text" && typeof n.text === "string") out.push(n.text);
+    if (n.type === "hardBreak") out.push("\n");
+    if (Array.isArray(n.content)) n.content.forEach(walk);
+    if (n.type === "paragraph" || n.type === "heading" || n.type === "listItem") out.push("\n");
+  };
+  walk(v);
+  return out.join("").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** Called by the issue-created trigger: the report clock starts at the moment the request reached the team. */
+export async function recordIssue(kv: KV, issue: { id: string; key: string; fields: { summary?: string; description?: unknown; created?: string } }): Promise<Stored> {
+  const existing = await kv.get<Stored>(K(issue.key));
+  if (existing) return existing; // events can arrive twice
+  const story = adfText(issue.fields.description);
+  const created = issue.fields.created ? new Date(issue.fields.created).toISOString() : new Date().toISOString();
+  const s: Stored = {
+    key: issue.key, issueId: issue.id, summary: issue.fields.summary ?? "", story, unit: "",
+    // Until the team corrects it, the event time is taken as the report time: the 2×24 h clock is then shown as met,
+    // and the panel asks for the real time of the event.
+    occurredAt: created, reportedAt: created,
+    findings: scan(`${issue.fields.summary ?? ""}\n${story}`),
+  };
+  await kv.set(K(issue.key), s);
+  return s;
+}
+
+const asIncident = (s: Stored): Incident => ({
+  type: s.type ?? "KNC", occurredAt: new Date(s.occurredAt), wideImpact: s.wideImpact,
+  reportedAt: new Date(s.reportedAt), grading: s.grading, gradedAt: s.gradedAt ? new Date(s.gradedAt) : undefined,
+  investigatedAt: s.investigatedAt ? new Date(s.investigatedAt) : undefined,
+});
+const asReport = (s: Stored): Report => ({ ...asIncident(s), key: s.key, unit: s.unit || "Not set", summary: s.summary, story: s.story, immediateAction: s.immediateAction });
+
+export type Triage = { unit?: string; type?: IncidentType; wideImpact?: boolean; occurredAt?: string; grading?: Grading | null; investigated?: boolean };
+const TYPES: IncidentType[] = ["KTD", "KNC", "KTC", "KPC", "SENTINEL"];
+const GRADES: Grading[] = ["blue", "green", "yellow", "red"];
+
+/** The patient-safety team's verification. Grading stamps the time it was set; that starts the investigation clock. */
+export async function triage(kv: KV, key: string, t: Triage, now = new Date()): Promise<Stored> {
+  const s = await kv.get<Stored>(K(key));
+  if (!s) throw new Error(`No incident ${key}`);
+  if (t.type !== undefined && !TYPES.includes(t.type)) throw new Error("Unknown incident type");
+  if (t.grading != null && !GRADES.includes(t.grading)) throw new Error("Unknown grading");
+  if (t.occurredAt !== undefined) {
+    const d = new Date(t.occurredAt);
+    if (Number.isNaN(d.getTime()) || d > now) throw new Error("The event time must be a real time, not in the future");
+    if (d > new Date(s.reportedAt)) throw new Error("The event can't have happened after it was reported");
+    s.occurredAt = d.toISOString();
+  }
+  if (t.unit !== undefined) s.unit = t.unit.trim().slice(0, 80);
+  if (t.type !== undefined) s.type = t.type;
+  if (t.wideImpact !== undefined) s.wideImpact = t.wideImpact;
+  if (t.grading !== undefined && t.grading !== s.grading) { s.grading = t.grading ?? undefined; s.gradedAt = t.grading ? now.toISOString() : undefined; }
+  if (t.investigated !== undefined) s.investigatedAt = t.investigated ? (s.investigatedAt ?? now.toISOString()) : undefined;
+  await kv.set(K(key), s);
+  return s;
+}
+
+export type DeadlineView = { id: string; label: string; source: string; due: string; state: "done" | "late-done" | "open" | "overdue"; hoursLeft: number };
+export type IncidentView = Stored & { deadlines: DeadlineView[]; nextDue: string | null; needs: string[] };
+
+export function view(s: Stored, now: Date, set: Settings = DEFAULT_SETTINGS): IncidentView {
+  const ds = deadlines(asIncident(s), set).map(d => ({ id: d.rule.id, label: d.rule.label, source: d.rule.source, due: d.due.toISOString(), ...status(d, now) }));
+  const n = next(asIncident(s), now, set);
+  // What the team still has to fill in before the deadlines are complete.
+  const needs: string[] = [];
+  if (!s.type) needs.push("incident type");
+  if (!s.unit) needs.push("unit");
+  if (s.type && s.type !== "SENTINEL" && !s.grading) needs.push("grading");
+  if (s.grading && (s.grading === "yellow" ? set.yellowHours : s.grading === "red" ? set.redHours : 1) == null)
+    needs.push(`a ${s.grading} investigation timeline in settings (no verified national rule)`);
+  return { ...s, deadlines: ds, nextDue: n ? n.due.toISOString() : null, needs };
+}
+
+/** Every open incident, the most urgent first; finished ones at the end. */
+export async function queue(kv: KV, now = new Date()): Promise<IncidentView[]> {
+  const set = await settings(kv);
+  const all = (await kv.list<Stored>("inc:")).map(s => view(s, now, set));
+  return all.sort((a, b) => (a.nextDue ? Date.parse(a.nextDue) : Infinity) - (b.nextDue ? Date.parse(b.nextDue) : Infinity));
+}
+
+export async function similarTo(kv: KV, key: string, limit = 5): Promise<Match[]> {
+  const all = await kv.list<Stored>("inc:");
+  const me = all.find(s => s.key === key);
+  if (!me) throw new Error(`No incident ${key}`);
+  const past: Past[] = all.filter(s => s.key !== key && s.type)
+    .map(s => ({ key: s.key, unit: s.unit, type: s.type!, text: `${s.summary} ${s.story}`, occurredAt: new Date(s.occurredAt) }));
+  return similar({ unit: me.unit, type: me.type ?? "KNC", text: `${me.summary} ${me.story}`, occurredAt: new Date(me.occurredAt) }, past, limit);
+}
+
+/** Writes the investigation (or RCA) draft in Confluence once; asking again returns the same page. */
+export async function draftInvestigation(kv: KV, conf: Confluence, key: string): Promise<{ id: string; url: string; created: boolean }> {
+  const s = await kv.get<Stored>(K(key));
+  if (!s) throw new Error(`No incident ${key}`);
+  if (s.page) return { ...s.page, created: false };
+  if (!s.type) throw new Error("Set the incident type first: the draft differs for sentinel events");
+  const set = await settings(kv);
+  const spaceId = await conf.spaceId(set.spaceKey);
+  if (!spaceId) throw new Error(`No Confluence space with key ${set.spaceKey}. Change it in the app settings.`);
+  const matches = await similarTo(kv, key);
+  const page = await conf.createPage(spaceId, draftTitle(asReport(s)), draftPage(asReport(s), matches, set));
+  s.page = page;
+  await kv.set(K(key), s);
+  return { ...page, created: true };
+}
+
+/** Short plain-text answers for the Rovo agent. */
+export function describe(v: IncidentView): string {
+  const lines = [`${v.key}: ${redact(v.summary)}`, `Type: ${v.type ?? "not set"}${v.grading ? `, ${v.grading} grading` : ""}. Unit: ${v.unit || "not set"}.`];
+  for (const d of v.deadlines) {
+    const when = d.state === "open" ? `due in ${d.hoursLeft} h` : d.state === "overdue" ? `OVERDUE by ${-d.hoursLeft} h` : d.state === "done" ? "done in time" : "done late";
+    lines.push(`- ${d.label}: ${when} (${d.due.slice(0, 16).replace("T", " ")} UTC). Source: ${d.source}.`);
+  }
+  if (v.findings.length) lines.push(`Privacy: the report text contains ${v.findings.length} possible patient detail(s) (${[...new Set(v.findings.map(f => f.kind))].join(", ")}). Do not repeat them.`);
+  if (v.needs.length) lines.push(`Still to fill in: ${v.needs.join("; ")}.`);
+  if (v.page) lines.push(`Investigation draft: ${v.page.url}`);
+  return lines.join("\n");
+}

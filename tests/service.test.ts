@@ -1,0 +1,94 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { adfText, recordIssue, triage, queue, similarTo, draftInvestigation, view, describe, type KV, type Confluence, type Stored } from "../src/service.ts";
+
+function memKV(): KV & { data: Map<string, unknown> } {
+  const data = new Map<string, unknown>();
+  return {
+    data,
+    async get<T>(k: string) { const v = data.get(k); return v === undefined ? undefined : structuredClone(v) as T; },
+    async set(k: string, v: unknown) { data.set(k, structuredClone(v)); },
+    async list<T>(p: string) { return [...data].filter(([k]) => k.startsWith(p)).map(([, v]) => structuredClone(v) as T); },
+  };
+}
+
+const adf = (text: string) => ({ type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+const issue = (key: string, summary: string, text: string, created = "2026-12-01T08:00:00.000Z") =>
+  ({ id: key.replace(/\D/g, ""), key, fields: { summary, description: adf(text), created } });
+
+test("reads text out of Atlassian Document Format", () => {
+  const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Wrong drug" }, { type: "hardBreak" }, { type: "text", text: "given" }] }, { type: "paragraph", content: [{ type: "text", text: "Ward 3" }] }] };
+  assert.equal(adfText(doc), "Wrong drug\ngiven\nWard 3");
+});
+
+test("a new request is stored once, with privacy findings, even if the event arrives twice", async () => {
+  const kv = memKV();
+  const a = await recordIssue(kv, issue("PS-1", "Fall in ward", "Ny. Sari fell, No RM 123456"));
+  assert.ok(a.findings.some(f => f.kind === "name") && a.findings.some(f => f.kind === "record"));
+  await triage(kv, "PS-1", { unit: "Ward 3" });
+  const again = await recordIssue(kv, issue("PS-1", "Fall in ward", "changed"));
+  assert.equal(again.unit, "Ward 3");
+});
+
+test("triage checks its input and starts the investigation clock when grading is set", async () => {
+  const kv = memKV();
+  await recordIssue(kv, issue("PS-2", "Near miss", "wrong label caught"));
+  await assert.rejects(triage(kv, "PS-2", { occurredAt: "2026-12-02T00:00:00Z" }, new Date("2026-12-05")), /after it was reported/);
+  await assert.rejects(triage(kv, "PS-2", { type: "XYZ" as any }), /Unknown incident type/);
+  const s = await triage(kv, "PS-2", { type: "KNC", grading: "blue", occurredAt: "2026-11-30T20:00:00Z" }, new Date("2026-12-01T09:00:00Z"));
+  assert.equal(s.gradedAt, "2026-12-01T09:00:00.000Z");
+  const v = view(s, new Date("2026-12-03T09:00:00Z"));
+  const inv = v.deadlines.find(d => d.id === "investigate-blue")!;
+  assert.equal(inv.due, "2026-12-08T09:00:00.000Z");
+  assert.equal(inv.state, "open");
+});
+
+test("the queue puts the nearest open deadline first and asks for what's missing", async () => {
+  const kv = memKV();
+  await recordIssue(kv, issue("PS-3", "Sentinel", "unexpected death after surgery", "2026-12-01T08:00:00Z"));
+  await recordIssue(kv, issue("PS-4", "Near miss", "allergy band missing", "2026-12-01T08:00:00Z"));
+  await triage(kv, "PS-3", { type: "SENTINEL", unit: "OR" }, new Date("2026-12-01T09:00:00Z"));
+  await triage(kv, "PS-4", { type: "KNC", unit: "Ward 2", grading: "blue" }, new Date("2026-12-01T09:00:00Z"));
+  const q = await queue(kv, new Date("2026-12-02T00:00:00Z"));
+  assert.deepEqual(q.map(v => v.key), ["PS-4", "PS-3"]); // 7 days beats 45 days
+  const y = await triage(kv, "PS-4", { grading: "yellow" });
+  assert.ok(view(y, new Date()).needs.some(n => n.includes("yellow investigation timeline")));
+});
+
+test("finds the similar earlier incident on the same unit", async () => {
+  const kv = memKV();
+  await recordIssue(kv, issue("PS-5", "Insulin dose", "insulin given twice, double dose on ward 5"));
+  await recordIssue(kv, issue("PS-6", "Insulin", "insulin double dose again on ward 5"));
+  await recordIssue(kv, issue("PS-7", "Fall", "patient fell from bed in radiology"));
+  for (const [k, u] of [["PS-5", "Ward 5"], ["PS-6", "Ward 5"], ["PS-7", "Radiology"]]) await triage(kv, k, { type: "KTD", unit: u });
+  const m = await similarTo(kv, "PS-6");
+  assert.equal(m[0].key, "PS-5");
+});
+
+test("drafts the Confluence page once, in the configured space", async () => {
+  const kv = memKV();
+  const made: string[] = [];
+  const conf: Confluence = {
+    async spaceId(key) { return key === "PS" ? "98" : null; },
+    async createPage(spaceId, title, storage) { made.push(`${spaceId}|${title}|${storage.length > 100}`); return { id: "1", url: "https://x.atlassian.net/wiki/pages/1" }; },
+  };
+  await recordIssue(kv, issue("PS-8", "Wrong patient", "Tn. Budi got the wrong drug"));
+  await assert.rejects(draftInvestigation(kv, conf, "PS-8"), /incident type first/);
+  await triage(kv, "PS-8", { type: "SENTINEL", unit: "ICU" });
+  const a = await draftInvestigation(kv, conf, "PS-8");
+  const b = await draftInvestigation(kv, conf, "PS-8");
+  assert.deepEqual([a.created, b.created, made.length], [true, false, 1]);
+  assert.match(made[0], /^98\|PS-8 Root cause analysis \(draft\)\|true$/);
+  await kv.set("settings", { spaceKey: "NOPE" });
+  await recordIssue(kv, issue("PS-9", "x", "y")); await triage(kv, "PS-9", { type: "KNC" });
+  await assert.rejects(draftInvestigation(kv, conf, "PS-9"), /No Confluence space with key NOPE/);
+});
+
+test("the agent's summary names sources and never repeats patient details", async () => {
+  const kv = memKV();
+  const s = await recordIssue(kv, issue("PS-10", "Fall", "Ny. Sari fell, phone 0812 3456 7890"));
+  const text = describe(view(s as Stored, new Date("2026-12-01T09:00:00Z")));
+  assert.match(text, /Permenkes 11\/2017, Article 18\(1\)/);
+  assert.doesNotMatch(text, /Sari|0812/);
+  assert.match(text, /possible patient detail/);
+});
