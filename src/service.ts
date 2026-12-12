@@ -1,10 +1,10 @@
 // What the app does, without Forge: the resolvers, the issue trigger and the Rovo actions all call
 // these functions with real storage and product APIs; the tests call them with fakes.
 
-import { deadlines, next, status, DEFAULT_SETTINGS, type Grading, type Incident, type IncidentType, type Settings } from "./rules.ts";
-import { similar, type Match, type Past } from "./similar.ts";
-import { scan, redact, type Finding } from "./privacy.ts";
-import { draftPage, draftTitle, type Report } from "./draft.ts";
+import { deadlines, next, status, DEFAULT_SETTINGS, type Grading, type Incident, type IncidentType, type Settings } from "./rules";
+import { similar, type Match, type Past } from "./similar";
+import { scan, redact, type Finding } from "./privacy";
+import { draftPage, draftTitle, type Report } from "./draft";
 
 /** One incident as the app keeps it (dates as ISO strings, so it stores as JSON). */
 export type Stored = {

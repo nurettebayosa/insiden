@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "check": "tsc -p tsconfig.json && tsc -p tsconfig.ui.json"
+    "test": "node --experimental-strip-types --import ./tests/resolve.mjs --test tests/*.test.ts",
+    "check": "tsc -p tsconfig.check.json && tsc -p tsconfig.ui.json --noEmit"
   },
   "dependencies": {
     "@forge/api": "^8.6.0",

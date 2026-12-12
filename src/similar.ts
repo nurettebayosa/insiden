@@ -1,7 +1,7 @@
 // Find earlier incidents that look like this one, so the team sees repeats before writing the analysis.
 // Plain scoring the team can read: same unit, same type, shared key words, how recent.
 
-import type { IncidentType } from "./rules.ts";
+import type { IncidentType } from "./rules";
 
 export type Past = { key: string; unit: string; type: IncidentType; text: string; occurredAt: Date };
 export type Match = { key: string; score: number; why: string[] };

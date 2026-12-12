@@ -7,7 +7,7 @@ import { kvs, WhereConditions } from "@forge/kvs";
 import {
   recordIssue, triage, queue, similarTo, draftInvestigation, view, describe, settings,
   type KV, type Confluence, type Stored, type Triage, type AppSettings,
-} from "./service.ts";
+} from "./service";
 
 const kv: KV = {
   async get<T>(key: string) { return ((await kvs.get(key)) ?? undefined) as T | undefined; },

@@ -24,7 +24,8 @@ modules:
   rovo:agent:
     - key: safety-analyst
       name: Patient safety analyst
-      description: Tracks the legal deadlines of patient-safety incidents, finds repeats, and drafts the investigation page.
+      description: Tracks the legal deadlines of patient-safety incidents, finds
+        repeats, and drafts the investigation page.
       icon: resource:icons;incident.svg
       prompt: resource:prompts;agent-prompt.txt
       conversationStarters:
@@ -109,7 +110,7 @@ resources:
   - key: icons
     path: static/icons
 app:
-  id: ari:cloud:ecosystem::app/to-be-registered
+  id: ari:cloud:ecosystem::app/1bd8ce65-6694-4ce5-89d1-8f33019902b1
   runtime:
     name: nodejs24.x
 permissions:

@@ -3,9 +3,9 @@
 // sources, and past incidents that look alike. Causes and recommendations are left as headed
 // blanks for the team: the agent drafts, people decide.
 
-import { deadlines, type Incident, type Settings, DEFAULT_SETTINGS } from "./rules.ts";
-import type { Match } from "./similar.ts";
-import { redact } from "./privacy.ts";
+import { deadlines, type Incident, type Settings, DEFAULT_SETTINGS } from "./rules";
+import type { Match } from "./similar";
+import { redact } from "./privacy";
 
 export type Report = Incident & { key: string; unit: string; summary: string; story: string; immediateAction?: string };
 
