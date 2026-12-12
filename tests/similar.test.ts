@@ -25,3 +25,9 @@ test("same unit and type without shared words is not a match", () => {
   const m = similar({ unit: "Ward 3", type: "KNC", text: "Visitor slipped on wet floor", occurredAt: d("2026-12-01") }, past);
   assert.deepEqual(m, []);
 });
+
+test("one shared word on another unit is not a repeat", () => {
+  const now = { unit: "Ward 5", type: "KNC" as const, text: "Insulin nearly given twice, the nurse said after handover", occurredAt: new Date("2026-12-10") };
+  const past = [{ key: "PS-7", unit: "Operating theatre", type: "KNC" as const, text: "The surgeon said the wrong knee was marked", occurredAt: new Date("2026-12-09") }];
+  assert.deepEqual(similar(now, past), []);
+});
