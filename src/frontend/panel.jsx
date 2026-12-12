@@ -128,7 +128,7 @@ function Panel() {
         ) : similar.length === 0 ? (
           <Text>No earlier incident looks like this one.</Text>
         ) : (
-          similar.map(m => <Text key={m.key}><Link href={`/browse/${m.key}`}>{m.key}</Link>: {m.why.join(", ")}</Text>)
+          similar.map(m => <Text key={m.key}><Link href={`/browse/${m.key}`}>{m.key}</Link> {m.summary} <Text as="strong">{m.score} of 12</Text>: {m.why.join(", ")}</Text>)
         )}
       </Stack>
 

@@ -83,6 +83,7 @@ test("finds the similar earlier incident on the same unit", async () => {
   for (const [k, u] of [["PS-5", "Ward 5"], ["PS-6", "Ward 5"], ["PS-7", "Radiology"]]) await triage(kv, k, { type: "KTD", unit: u });
   const m = await similarTo(kv, "PS-6");
   assert.equal(m[0].key, "PS-5");
+  assert.equal(m[0].summary, "Insulin dose");
 });
 
 test("drafts the Confluence page once, in the configured space", async () => {

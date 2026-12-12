@@ -9,6 +9,7 @@ import {
   type KV, type Confluence, type Stored, type Triage, type AppSettings,
 } from "./service";
 import { isZone } from "./time";
+import { redact } from "./privacy";
 
 const kv: KV = {
   async get<T>(key: string) { return ((await kvs.get(key)) ?? undefined) as T | undefined; },
@@ -104,7 +105,7 @@ export async function actSimilar(payload: any) {
   await ensure(key);
   const m = await similarTo(kv, key);
   if (!m.length) return `No earlier incident looks like ${key}.`;
-  return m.map(x => `${x.key} (score ${x.score} of 12): ${x.why.join("; ")}`).join("\n");
+  return m.map(x => `${x.key} "${redact(x.summary)}" (score ${x.score} of 12): ${x.why.join("; ")}`).join("\n");
 }
 
 export async function actDueSoon(payload: any) {

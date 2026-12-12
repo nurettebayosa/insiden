@@ -21,7 +21,7 @@ export function draftTitle(r: Report): string {
   return `${r.key} ${isSentinel(r) ? "Root cause analysis" : "Simple investigation"} (draft)`;
 }
 
-export function draftPage(r: Report, matches: Match[] = [], s: Settings = DEFAULT_SETTINGS, tz: string = DEFAULT_ZONE): string {
+export function draftPage(r: Report, matches: (Match & { summary?: string })[] = [], s: Settings = DEFAULT_SETTINGS, tz: string = DEFAULT_ZONE): string {
   const when = (d: Date) => stamp(d, tz);
   const p: string[] = [];
   p.push(`<ac:structured-macro ac:name="note"><ac:rich-text-body><p>Draft written by the Safety analyst agent from report ${esc(r.key)}. `
@@ -45,7 +45,7 @@ export function draftPage(r: Report, matches: Match[] = [], s: Settings = DEFAUL
 
   p.push(`<h2>Has this happened before?</h2>`);
   if (!matches.length) p.push(`<p>No similar report found in this project.</p>`);
-  else p.push(`<ul>${matches.map(m => `<li>${esc(m.key)}: ${esc(m.why.join(", "))}</li>`).join("")}</ul>`);
+  else p.push(`<ul>${matches.map(m => `<li>${esc(m.key)}${m.summary ? ` “${esc(redact(m.summary))}”` : ""} (score ${m.score} of 12): ${esc(m.why.join(", "))}</li>`).join("")}</ul>`);
 
   p.push(`<h2>Timeline</h2><table><tbody><tr><th>Time</th><th>What happened</th><th>Source</th></tr><tr><td></td><td></td><td></td></tr></tbody></table>`);
   if (isSentinel(r)) {

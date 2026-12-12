@@ -144,13 +144,18 @@ export async function queue(kv: KV, now = new Date()): Promise<IncidentView[]> {
   return all.sort((a, b) => rank(a) - rank(b) || (a.nextDue ? Date.parse(a.nextDue) : 0) - (b.nextDue ? Date.parse(b.nextDue) : 0));
 }
 
-export async function similarTo(kv: KV, key: string, limit = 5): Promise<Match[]> {
+/** A similar incident, with its title so the team recognises it without opening it. */
+export type SimilarMatch = Match & { summary: string };
+
+export async function similarTo(kv: KV, key: string, limit = 5): Promise<SimilarMatch[]> {
   const all = await kv.list<Stored>("inc:");
   const me = all.find(s => s.key === key);
   if (!me) throw new Error(`No incident ${key}`);
   const past: Past[] = all.filter(s => s.key !== key && s.type)
     .map(s => ({ key: s.key, unit: s.unit, type: s.type!, text: `${s.summary} ${s.story}`, occurredAt: new Date(s.occurredAt) }));
-  return similar({ unit: me.unit, type: me.type ?? "KNC", text: `${me.summary} ${me.story}`, occurredAt: new Date(me.occurredAt) }, past, limit);
+  const title = new Map(all.map(s => [s.key, s.summary]));
+  return similar({ unit: me.unit, type: me.type ?? "KNC", text: `${me.summary} ${me.story}`, occurredAt: new Date(me.occurredAt) }, past, limit)
+    .map(m => ({ ...m, summary: title.get(m.key) ?? "" }));
 }
 
 /** Writes the investigation (or RCA) draft in Confluence once; asking again returns the same page. */

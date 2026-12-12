@@ -39,6 +39,9 @@ test("a sentinel event gets the RCA title and the 5 whys; a KTD does not", () =>
 
 test("similar past incidents are listed with the reasons", () => {
   const html = draftPage(base, [{ key: "INS-3", score: 7, why: ["same unit", "3 shared words"] }]);
-  assert.ok(html.includes("<li>INS-3: same unit, 3 shared words</li>"));
+  assert.ok(html.includes("<li>INS-3 (score 7 of 12): same unit, 3 shared words</li>"));
+  // The title helps the team recognise it; a name in a title is redacted like the story.
+  const titled = draftPage(base, [{ key: "INS-4", score: 9, why: ["same unit"], summary: "Ny. Rina Wulandari fell" }]);
+  assert.ok(titled.includes("INS-4 “") && titled.includes("(score 9 of 12)") && !titled.includes("Rina Wulandari"));
   assert.ok(draftPage(base).includes("No similar report found"));
 });
