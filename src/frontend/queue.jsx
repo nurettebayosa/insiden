@@ -52,9 +52,10 @@ function Queue() {
   if (error) return <SectionMessage appearance="error" title="Couldn't load the incidents"><Text>{error}</Text></SectionMessage>;
 
   const now = Date.now();
-  const open = (rows ?? []).filter(v => v.nextDue);
-  const overdue = open.filter(v => Date.parse(v.nextDue) < now).length;
-  const day = open.filter(v => Date.parse(v.nextDue) >= now && Date.parse(v.nextDue) - now < 24 * 3600_000).length;
+  const open = (rows ?? []).filter(v => v.nextDue || v.noClock);
+  const overdue = open.filter(v => v.nextDue && Date.parse(v.nextDue) < now).length;
+  const day = open.filter(v => v.nextDue && Date.parse(v.nextDue) >= now && Date.parse(v.nextDue) - now < 24 * 3600_000).length;
+  const noClock = open.filter(v => v.noClock).length;
 
   const tableRows = (rows ?? []).map(v => {
     const d = v.deadlines.find(x => x.due === v.nextDue);
@@ -72,7 +73,7 @@ function Queue() {
               <Inline space="space.100" alignBlock="center"><StateLozenge state={d.state} hoursLeft={d.hoursLeft} /><Text>{relative(d.due, now)}</Text></Inline>
               <Text size="small">{d.label}, {when(d.due)}</Text>
             </Stack>
-          ) : <Lozenge appearance="success">All done</Lozenge>,
+          ) : v.noClock ? <Lozenge appearance="removed">No timeline set ({v.grading})</Lozenge> : <Lozenge appearance="success">All done</Lozenge>,
         },
       ],
     };
@@ -82,7 +83,7 @@ function Queue() {
     <Stack space="space.300">
       <Stack space="space.100">
         <Heading as="h2" size="medium">Incident deadlines</Heading>
-        <Text>{rows === null ? "Loading…" : `${open.length} open: ${overdue} overdue, ${day} due within 24 hours. Most urgent first.`}</Text>
+        <Text>{rows === null ? "Loading…" : `${open.length} open: ${overdue} overdue, ${day} due within 24 hours${noClock ? `, ${noClock} high-risk without a timeline (set one below)` : ""}. Most urgent first.`}</Text>
       </Stack>
       <DynamicTable head={head} rows={tableRows} isLoading={rows === null} rowsPerPage={20} emptyView={<Text>No incidents yet. New requests appear here as soon as they are filed.</Text>} />
       <Settings />

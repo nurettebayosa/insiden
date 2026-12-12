@@ -100,7 +100,7 @@ export async function triage(kv: KV, key: string, t: Triage, now = new Date()): 
 }
 
 export type DeadlineView = { id: string; label: string; source: string; due: string; state: "done" | "late-done" | "open" | "overdue"; hoursLeft: number };
-export type IncidentView = Stored & { deadlines: DeadlineView[]; nextDue: string | null; needs: string[] };
+export type IncidentView = Stored & { deadlines: DeadlineView[]; nextDue: string | null; needs: string[]; noClock: boolean };
 
 export function view(s: Stored, now: Date, set: Settings = DEFAULT_SETTINGS): IncidentView {
   const ds = deadlines(asIncident(s), set).map(d => ({ id: d.rule.id, label: d.rule.label, source: d.rule.source, due: d.due.toISOString(), ...status(d, now) }));
@@ -112,14 +112,17 @@ export function view(s: Stored, now: Date, set: Settings = DEFAULT_SETTINGS): In
   if (s.type && s.type !== "SENTINEL" && !s.grading) needs.push("grading");
   if (s.grading && (s.grading === "yellow" ? set.yellowHours : s.grading === "red" ? set.redHours : 1) == null)
     needs.push(`a ${s.grading} investigation timeline in settings (no verified national rule)`);
-  return { ...s, deadlines: ds, nextDue: n ? n.due.toISOString() : null, needs };
+  // Not finished, yet no deadline is running: a yellow or red grading without a timeline set by the hospital.
+  const noClock = !n && !s.investigatedAt && !!s.grading && (s.grading === "yellow" || s.grading === "red");
+  return { ...s, deadlines: ds, nextDue: n ? n.due.toISOString() : null, needs, noClock };
 }
 
-/** Every open incident, the most urgent first; finished ones at the end. */
+/** Overdue first, then high-risk incidents with no timeline set, then open ones by due time; finished ones last. */
 export async function queue(kv: KV, now = new Date()): Promise<IncidentView[]> {
   const set = await settings(kv);
   const all = (await kv.list<Stored>("inc:")).map(s => view(s, now, set));
-  return all.sort((a, b) => (a.nextDue ? Date.parse(a.nextDue) : Infinity) - (b.nextDue ? Date.parse(b.nextDue) : Infinity));
+  const rank = (v: IncidentView) => v.nextDue ? (Date.parse(v.nextDue) < now.getTime() ? 0 : 2) : v.noClock ? 1 : 3;
+  return all.sort((a, b) => rank(a) - rank(b) || (a.nextDue ? Date.parse(a.nextDue) : 0) - (b.nextDue ? Date.parse(b.nextDue) : 0));
 }
 
 export async function similarTo(kv: KV, key: string, limit = 5): Promise<Match[]> {

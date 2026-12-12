@@ -105,7 +105,7 @@ export async function actSimilar(payload: any) {
 export async function actDueSoon(payload: any) {
   const hours = Number(payload?.hours) > 0 ? Number(payload.hours) : 48;
   const now = new Date();
-  const due = (await queue(kv, now)).filter(v => v.nextDue && Date.parse(v.nextDue) - now.getTime() <= hours * 3600_000);
+  const due = (await queue(kv, now)).filter(v => v.noClock || (v.nextDue && Date.parse(v.nextDue) - now.getTime() <= hours * 3600_000));
   if (!due.length) return `Nothing is due in the next ${hours} hours and nothing is overdue.`;
   return due.map(describe).join("\n\n");
 }

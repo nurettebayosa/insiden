@@ -1,0 +1,25 @@
+{
+  "_note": "Fictional hospital (RS Harapan Sehat, a made-up name) and fictional incidents for the demo site. No real patients. Two reports deliberately include made-up identifiers to show the privacy warning.",
+  "incidents": [
+    { "summary": "Insulin given twice on the evening round", "unit": "Ward 5 (internal medicine)", "type": "KTD", "grading": "green", "hoursAgo": 70,
+      "story": "Evening insulin was given by the day nurse before handover and again by the night nurse. The patient's blood sugar dropped to 52 mg/dL at 22:10 and recovered after oral glucose. The medication record was signed only once." },
+    { "summary": "Insulin nearly given twice after handover", "unit": "Ward 5 (internal medicine)", "type": "KNC", "grading": "blue", "hoursAgo": 20,
+      "story": "Night nurse prepared evening insulin; the patient said it had already been given. The medication record had no signature for the dose. Dose was not given." },
+    { "summary": "Wrong side marked for knee arthroscopy", "unit": "Operating theatre", "type": "KNC", "grading": "yellow", "hoursAgo": 30,
+      "story": "During the time-out the scrub nurse noticed the site mark on the left knee while the consent form said right knee. Surgery was stopped, the mark was corrected with the surgeon and patient, and surgery went ahead on the right knee." },
+    { "summary": "Patient fell on the way to the bathroom", "unit": "Ward 2 (surgery)", "type": "KTD", "grading": "green", "hoursAgo": 50,
+      "story": "Ny. Rina Wulandari, 71, No RM 00123456, slipped on a wet floor at night on the way to the bathroom. Bruise on the left hip, X-ray showed no fracture. Fall-risk score on admission was high; the bed rail was down." },
+    { "summary": "Unexpected death after transfusion", "unit": "ICU", "type": "SENTINEL", "wideImpact": false, "hoursAgo": 6,
+      "story": "Patient developed fever, low blood pressure and breathing difficulty 20 minutes into a packed red cell transfusion and died despite resuscitation. Blood bag and records kept for review." },
+    { "summary": "Expired IV fluid found on the emergency trolley", "unit": "Emergency department", "type": "KPC", "grading": "blue", "hoursAgo": 100,
+      "story": "Two bags of Ringer's lactate expired last month were found on the resuscitation trolley during the weekly check. No patient received them. Trolley check sheet had been signed as complete." },
+    { "summary": "Allergy band missing on admission", "unit": "Ward 5 (internal medicine)", "type": "KNC", "grading": "blue", "hoursAgo": 140,
+      "story": "Patient with a known penicillin allergy was admitted without a red allergy band. Pharmacy flagged it before amoxicillin was dispensed. Contact Tn. Agus at 0812 3456 7890 for the family." },
+    { "summary": "Feeding tube connected to IV line", "unit": "Neonatal unit", "type": "KTC", "grading": "red", "hoursAgo": 10,
+      "story": "Milk feed syringe was connected to the IV port instead of the nasogastric tube; noticed after about 1 mL. Baby monitored for 24 hours with no harm found. Syringes for feeds and IV look alike." },
+    { "summary": "Lab result sent to the wrong ward", "unit": "Laboratory", "type": "KTC", "grading": "blue", "hoursAgo": 400,
+      "story": "Potassium result for a patient on Ward 2 was sent to Ward 3 because two patients had the same name. Treatment was delayed by about four hours. No harm." },
+    { "summary": "Insulin pen shared between two patients", "unit": "Ward 3 (internal medicine)", "type": "KNC", "grading": "green", "hoursAgo": 900,
+      "story": "One insulin pen was found labelled for one patient but used for two on the same shift. Caught by the charge nurse at handover. Pens were replaced." }
+  ]
+}
