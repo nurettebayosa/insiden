@@ -31,7 +31,7 @@ All data stays in Forge storage on Atlassian. The app calls no outside servers a
 | `jiraServiceManagement:queuePage` (UI Kit) | the urgency queue and facility settings |
 | `rovo:agent` + 4 `action` modules | chat access to the same functions |
 
-Scopes: `storage:app`, `read:jira-work`, `read:space:confluence`, `write:page:confluence`.
+Scopes: `storage:app`, `read:jira-work`, `read:space:confluence`, `read:page:confluence` (to notice a deleted draft), `write:page:confluence`.
 
 ## Run the tests
 
