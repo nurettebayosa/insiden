@@ -56,7 +56,8 @@ export function adfText(v: unknown): string {
 /** Called by the issue-created trigger: the report clock starts at the moment the request reached the team. */
 export async function recordIssue(kv: KV, issue: { id: string; key: string; fields: { summary?: string; description?: unknown; created?: string } }): Promise<Stored> {
   const existing = await kv.get<Stored>(K(issue.key));
-  if (existing) return existing; // events can arrive twice
+  // Events can arrive twice. A key reused by a new issue (project deleted and made again) starts fresh.
+  if (existing && (!existing.issueId || existing.issueId === issue.id)) return existing;
   const story = adfText(issue.fields.description);
   const created = issue.fields.created ? new Date(issue.fields.created).toISOString() : new Date().toISOString();
   const s: Stored = {

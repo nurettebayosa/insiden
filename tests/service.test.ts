@@ -125,3 +125,11 @@ test("the agent reads long delays in days and is told when a high-risk incident 
   assert.match(late, /OVERDUE by 23 days/);
   assert.doesNotMatch(late, /\d{3,} h/);
 });
+
+test("a key reused by a different issue is recorded again, a repeated event is not", async () => {
+  const kv = memKV();
+  const first = await recordIssue(kv, { id: "1", key: "PS-1", fields: { summary: "Old", description: "old", created: "2026-12-01T08:00:00Z" } });
+  const again = await recordIssue(kv, { id: "1", key: "PS-1", fields: { summary: "Changed", description: "x", created: "2026-12-01T08:00:00Z" } });
+  const reused = await recordIssue(kv, { id: "2", key: "PS-1", fields: { summary: "New", description: "new", created: "2026-12-12T08:00:00Z" } });
+  assert.deepEqual([first.summary, again.summary, reused.summary], ["Old", "Old", "New"]);
+});
