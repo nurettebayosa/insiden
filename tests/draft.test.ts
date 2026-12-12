@@ -24,7 +24,8 @@ test("story text is escaped for Confluence storage format", () => {
 test("deadlines come with their source; green grading gets the 14-day investigation", () => {
   const html = draftPage(base);
   assert.ok(html.includes("Permenkes 11/2017, Article 18(1)"));
-  assert.ok(html.includes("Simple investigation (green grading)</td><td>2026-12-16 00:00 UTC"));
+  assert.ok(html.includes("Simple investigation (green grading)</td><td>16 Dec 2026, 07:00 WIB"));
+  assert.ok(draftPage(base, [], undefined, "Asia/Jayapura").includes("16 Dec 2026, 09:00 WIT"));
   assert.equal(draftTitle(base), "INS-12 Simple investigation (draft)");
 });
 

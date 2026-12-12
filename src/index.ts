@@ -8,6 +8,7 @@ import {
   recordIssue, triage, queue, similarTo, draftInvestigation, view, describe, settings,
   type KV, type Confluence, type Stored, type Triage, type AppSettings,
 } from "./service";
+import { isZone } from "./time";
 
 const kv: KV = {
   async get<T>(key: string) { return ((await kvs.get(key)) ?? undefined) as T | undefined; },
@@ -75,7 +76,10 @@ resolver.define("getSettings", async () => settings(kv));
 resolver.define("saveSettings", async ({ payload }) => {
   const p = payload as Partial<AppSettings>;
   const hours = (v: unknown) => (v == null || v === "" ? null : Math.max(1, Math.min(24 * 365, Math.round(Number(v)))));
-  const next: AppSettings = { ...(await settings(kv)), yellowHours: hours(p.yellowHours), redHours: hours(p.redHours), spaceKey: String(p.spaceKey ?? "PS").trim().slice(0, 255) };
+  const current = await settings(kv);
+  const timeZone = p.timeZone === undefined ? current.timeZone : String(p.timeZone);
+  if (!isZone(timeZone)) throw new Error("Choose WIB, WITA, WIT or UTC");
+  const next: AppSettings = { ...current, yellowHours: hours(p.yellowHours), redHours: hours(p.redHours), spaceKey: String(p.spaceKey ?? "PS").trim().slice(0, 255), timeZone };
   await kv.set("settings", next);
   return next;
 });
@@ -91,7 +95,8 @@ const keyOf = (payload: any) => String(payload?.issueKey ?? "").trim().toUpperCa
 
 export async function actStatus(payload: any) {
   const s = await ensure(keyOf(payload));
-  return describe(view(s, new Date(), await settings(kv)));
+  const set = await settings(kv);
+  return describe(view(s, new Date(), set), set.timeZone);
 }
 
 export async function actSimilar(payload: any) {
@@ -107,7 +112,8 @@ export async function actDueSoon(payload: any) {
   const now = new Date();
   const due = (await queue(kv, now)).filter(v => v.noClock || (v.nextDue && Date.parse(v.nextDue) - now.getTime() <= hours * 3600_000));
   if (!due.length) return `Nothing is due in the next ${hours} hours and nothing is overdue.`;
-  return due.map(describe).join("\n\n");
+  const { timeZone } = await settings(kv);
+  return due.map(v => describe(v, timeZone)).join("\n\n");
 }
 
 export async function actDraft(payload: any) {

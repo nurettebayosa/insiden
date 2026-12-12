@@ -5,6 +5,7 @@ import { deadlines, next, status, DEFAULT_SETTINGS, type Grading, type Incident,
 import { similar, type Match, type Past } from "./similar";
 import { scan, redact, type Finding } from "./privacy";
 import { draftPage, draftTitle, type Report } from "./draft";
+import { stamp, DEFAULT_ZONE } from "./time";
 
 /** One incident as the app keeps it (dates as ISO strings, so it stores as JSON). */
 export type Stored = {
@@ -16,8 +17,8 @@ export type Stored = {
   findings: Finding[]; page?: { id: string; url: string };
 };
 
-export type AppSettings = Settings & { spaceKey: string };
-export const DEFAULT_APP_SETTINGS: AppSettings = { ...DEFAULT_SETTINGS, spaceKey: "PS" };
+export type AppSettings = Settings & { spaceKey: string; timeZone: string };
+export const DEFAULT_APP_SETTINGS: AppSettings = { ...DEFAULT_SETTINGS, spaceKey: "PS", timeZone: DEFAULT_ZONE };
 
 export interface KV {
   get<T>(key: string): Promise<T | undefined>;
@@ -161,20 +162,20 @@ export async function draftInvestigation(kv: KV, conf: Confluence, key: string):
   const spaceId = await conf.spaceId(set.spaceKey);
   if (!spaceId) throw new Error(`No Confluence space with key ${set.spaceKey}. Change it in the app settings.`);
   const matches = await similarTo(kv, key);
-  const page = await conf.createPage(spaceId, draftTitle(asReport(s)), draftPage(asReport(s), matches, set));
+  const page = await conf.createPage(spaceId, draftTitle(asReport(s)), draftPage(asReport(s), matches, set, set.timeZone));
   s.page = page;
   await kv.set(K(key), s);
   return { ...page, created: true };
 }
 
 /** Short plain-text answers for the Rovo agent. */
-export function describe(v: IncidentView): string {
+export function describe(v: IncidentView, tz: string = DEFAULT_ZONE): string {
   const lines = [`${v.key}: ${redact(v.summary)}`, `Type: ${v.type ?? "not set"}${v.grading ? `, ${v.grading} grading` : ""}. Unit: ${v.unit || "not set"}.`];
   // Hours read well up to two days; past that, days.
   const span = (h: number) => (Math.abs(h) < 48 ? `${Math.abs(h)} h` : `${Math.round(Math.abs(h) / 24)} days`);
   for (const d of v.deadlines) {
     const when = d.state === "open" ? `due in ${span(d.hoursLeft)}` : d.state === "overdue" ? `OVERDUE by ${span(d.hoursLeft)}` : d.state === "done" ? "done in time" : "done late";
-    lines.push(`- ${d.label}: ${when} (${d.due.slice(0, 16).replace("T", " ")} UTC). Source: ${d.source}.`);
+    lines.push(`- ${d.label}: ${when} (${stamp(new Date(d.due), tz)}). Source: ${d.source}.`);
   }
   if (v.noClock) lines.push(`- Investigation: no deadline yet. National rules set no timeline for ${v.grading} gradings, and the hospital has not set one. A team lead can set it under Settings on the Incident deadlines page.`);
   if (v.findings.length) lines.push(`Privacy: the report text contains ${v.findings.length} possible patient detail(s) (${[...new Set(v.findings.map(f => f.kind))].join(", ")}). Do not repeat them.`);

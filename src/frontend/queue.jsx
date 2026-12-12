@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import ForgeReconciler, { Button, DynamicTable, Heading, Inline, Label, Link, Lozenge, SectionMessage, Stack, Text, Textfield } from "@forge/react";
+import ForgeReconciler, { Button, DynamicTable, Heading, Inline, Label, Link, Lozenge, SectionMessage, Select, Stack, Text, Textfield } from "@forge/react";
 import { invoke } from "@forge/bridge";
 import { StateLozenge, relative, when } from "./shared.jsx";
 
@@ -12,6 +12,13 @@ const head = {
     { key: "next", content: "Next deadline" },
   ],
 };
+
+const ZONE_OPTIONS = [
+  { value: "Asia/Jakarta", label: "WIB (UTC+7)" },
+  { value: "Asia/Makassar", label: "WITA (UTC+8)" },
+  { value: "Asia/Jayapura", label: "WIT (UTC+9)" },
+  { value: "UTC", label: "UTC" },
+];
 
 function Settings() {
   const [s, setS] = useState(/** @type {any} */ (null));
@@ -33,6 +40,10 @@ function Settings() {
         <Stack space="space.050">
           <Label labelFor="set-red">Red investigation, hours</Label>
           <Textfield id="set-red" type="number" value={s.redHours ?? ""} onChange={e => setS({ ...s, redHours: e.target.value })} placeholder="Not set" />
+        </Stack>
+        <Stack space="space.050">
+          <Label labelFor="set-zone">Hospital time zone, for drafts and the agent</Label>
+          <Select inputId="set-zone" options={ZONE_OPTIONS} value={ZONE_OPTIONS.find(o => o.value === s.timeZone) ?? null} onChange={o => setS({ ...s, timeZone: o?.value })} />
         </Stack>
         <Stack space="space.050">
           <Label labelFor="set-space">Confluence space key for drafts</Label>

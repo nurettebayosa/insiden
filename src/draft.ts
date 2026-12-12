@@ -6,11 +6,11 @@
 import { deadlines, type Incident, type Settings, DEFAULT_SETTINGS } from "./rules";
 import type { Match } from "./similar";
 import { redact } from "./privacy";
+import { stamp, DEFAULT_ZONE } from "./time";
 
 export type Report = Incident & { key: string; unit: string; summary: string; story: string; immediateAction?: string };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const when = (d: Date) => d.toISOString().slice(0, 16).replace("T", " ") + " UTC";
 
 // Contributory-factor headings for the fishbone. Generic; the facility can rename them.
 export const FACTORS = ["Patient", "Task and technology", "Individual staff", "Team and communication", "Work environment", "Organisation and management"];
@@ -21,7 +21,8 @@ export function draftTitle(r: Report): string {
   return `${r.key} ${isSentinel(r) ? "Root cause analysis" : "Simple investigation"} (draft)`;
 }
 
-export function draftPage(r: Report, matches: Match[] = [], s: Settings = DEFAULT_SETTINGS): string {
+export function draftPage(r: Report, matches: Match[] = [], s: Settings = DEFAULT_SETTINGS, tz: string = DEFAULT_ZONE): string {
+  const when = (d: Date) => stamp(d, tz);
   const p: string[] = [];
   p.push(`<ac:structured-macro ac:name="note"><ac:rich-text-body><p>Draft written by the Safety analyst agent from report ${esc(r.key)}. `
     + `The causes and recommendations are for the patient-safety team to decide. Patient details are left out on purpose.</p></ac:rich-text-body></ac:structured-macro>`);
