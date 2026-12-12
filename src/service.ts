@@ -170,10 +170,13 @@ export async function draftInvestigation(kv: KV, conf: Confluence, key: string):
 /** Short plain-text answers for the Rovo agent. */
 export function describe(v: IncidentView): string {
   const lines = [`${v.key}: ${redact(v.summary)}`, `Type: ${v.type ?? "not set"}${v.grading ? `, ${v.grading} grading` : ""}. Unit: ${v.unit || "not set"}.`];
+  // Hours read well up to two days; past that, days.
+  const span = (h: number) => (Math.abs(h) < 48 ? `${Math.abs(h)} h` : `${Math.round(Math.abs(h) / 24)} days`);
   for (const d of v.deadlines) {
-    const when = d.state === "open" ? `due in ${d.hoursLeft} h` : d.state === "overdue" ? `OVERDUE by ${-d.hoursLeft} h` : d.state === "done" ? "done in time" : "done late";
+    const when = d.state === "open" ? `due in ${span(d.hoursLeft)}` : d.state === "overdue" ? `OVERDUE by ${span(d.hoursLeft)}` : d.state === "done" ? "done in time" : "done late";
     lines.push(`- ${d.label}: ${when} (${d.due.slice(0, 16).replace("T", " ")} UTC). Source: ${d.source}.`);
   }
+  if (v.noClock) lines.push(`- Investigation: no deadline yet. National rules set no timeline for ${v.grading} gradings, and the hospital has not set one. A team lead can set it under Settings on the Incident deadlines page.`);
   if (v.findings.length) lines.push(`Privacy: the report text contains ${v.findings.length} possible patient detail(s) (${[...new Set(v.findings.map(f => f.kind))].join(", ")}). Do not repeat them.`);
   if (v.needs.length) lines.push(`Still to fill in: ${v.needs.join("; ")}.`);
   if (v.page) lines.push(`Investigation draft: ${v.page.url}`);

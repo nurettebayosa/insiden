@@ -112,3 +112,12 @@ test("the agent's summary names sources and never repeats patient details", asyn
   assert.doesNotMatch(text, /Sari|0812/);
   assert.match(text, /possible patient detail/);
 });
+
+test("the agent reads long delays in days and is told when a high-risk incident has no investigation clock", async () => {
+  const kv = memKV();
+  await recordIssue(kv, issue("PS-11", "Late", "x"));
+  await triage(kv, "PS-11", { type: "KTC", unit: "ICU", grading: "red", occurredAt: "2026-11-01T08:00:00Z" });
+  const text = describe(view((await kv.get("inc:PS-11")) as Stored, new Date("2026-12-01T09:00:00Z")));
+  assert.match(text, /no deadline yet\. National rules set no timeline for red gradings/);
+  assert.doesNotMatch(text, /\d{3,} h/);
+});
