@@ -43,6 +43,26 @@ test("triage checks its input and starts the investigation clock when grading is
   assert.equal(inv.state, "open");
 });
 
+test("a report copied from paper keeps the times it really had", async () => {
+  const kv = memKV();
+  const now = new Date("2026-12-12T09:00:00Z");
+  await recordIssue(kv, issue("PS-3", "Expired fluid on trolley", "found at night check", "2026-12-12T08:00:00Z"));
+  // The paper form can't have reached the team after it was typed in, nor be graded before it arrived.
+  await assert.rejects(triage(kv, "PS-3", { reportedAt: "2026-12-12T08:30:00Z" }, now), /before it is typed in/);
+  await assert.rejects(triage(kv, "PS-3", { gradedAt: "2026-12-05T00:00:00Z" }, now), /grading before/);
+  await assert.rejects(triage(kv, "PS-3", { occurredAt: "2026-12-01T00:00:00Z", reportedAt: "2026-12-02T00:00:00Z", grading: "blue", gradedAt: "2026-12-01T12:00:00Z" }, now), /before the report reached/);
+  const s = await triage(kv, "PS-3", { type: "KPC", occurredAt: "2026-12-01T22:00:00Z", reportedAt: "2026-12-02T07:00:00Z", grading: "blue", gradedAt: "2026-12-03T10:00:00Z" }, now);
+  assert.equal(s.filedAt, "2026-12-12T08:00:00.000Z");
+  const v = view(s, now);
+  assert.equal(v.deadlines.find(d => d.id === "report")!.state, "done");
+  const inv = v.deadlines.find(d => d.id === "investigate-blue")!;
+  assert.equal(inv.due, "2026-12-10T10:00:00.000Z");
+  assert.equal(inv.state, "overdue");
+  // A later save that leaves the dates alone keeps them.
+  const again = await triage(kv, "PS-3", { unit: "Emergency" }, now);
+  assert.equal(again.gradedAt, "2026-12-03T10:00:00.000Z");
+});
+
 test("the queue puts the nearest open deadline first and asks for what's missing", async () => {
   const kv = memKV();
   await recordIssue(kv, issue("PS-3", "Sentinel", "unexpected death after surgery", "2026-12-01T08:00:00Z"));

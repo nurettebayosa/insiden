@@ -11,6 +11,8 @@ export type Stored = {
   key: string; issueId: string; summary: string; story: string; immediateAction?: string;
   unit: string; type?: IncidentType; wideImpact?: boolean;
   occurredAt: string; reportedAt: string; grading?: Grading; gradedAt?: string; investigatedAt?: string;
+  /** When the request was filed in Jira. A report copied from paper reached the team earlier than this. */
+  filedAt?: string;
   findings: Finding[]; page?: { id: string; url: string };
 };
 
@@ -60,7 +62,7 @@ export async function recordIssue(kv: KV, issue: { id: string; key: string; fiel
     key: issue.key, issueId: issue.id, summary: issue.fields.summary ?? "", story, unit: "",
     // Until the team corrects it, the event time is taken as the report time: the 2×24 h clock is then shown as met,
     // and the panel asks for the real time of the event.
-    occurredAt: created, reportedAt: created,
+    occurredAt: created, reportedAt: created, filedAt: created,
     findings: scan(`${issue.fields.summary ?? ""}\n${story}`),
   };
   await kv.set(K(issue.key), s);
@@ -74,7 +76,11 @@ const asIncident = (s: Stored): Incident => ({
 });
 const asReport = (s: Stored): Report => ({ ...asIncident(s), key: s.key, unit: s.unit || "Not set", summary: s.summary, story: s.story, immediateAction: s.immediateAction });
 
-export type Triage = { unit?: string; type?: IncidentType; wideImpact?: boolean; occurredAt?: string; grading?: Grading | null; investigated?: boolean };
+export type Triage = {
+  unit?: string; type?: IncidentType; wideImpact?: boolean; occurredAt?: string; grading?: Grading | null; investigated?: boolean;
+  /** Only for a report copied from paper: when the paper form reached the team, and when the team graded it. */
+  reportedAt?: string; gradedAt?: string;
+};
 const TYPES: IncidentType[] = ["KTD", "KNC", "KTC", "KPC", "SENTINEL"];
 const GRADES: Grading[] = ["blue", "green", "yellow", "red"];
 
@@ -84,16 +90,27 @@ export async function triage(kv: KV, key: string, t: Triage, now = new Date()): 
   if (!s) throw new Error(`No incident ${key}`);
   if (t.type !== undefined && !TYPES.includes(t.type)) throw new Error("Unknown incident type");
   if (t.grading != null && !GRADES.includes(t.grading)) throw new Error("Unknown grading");
-  if (t.occurredAt !== undefined) {
-    const d = new Date(t.occurredAt);
-    if (Number.isNaN(d.getTime()) || d > now) throw new Error("The event time must be a real time, not in the future");
-    if (d > new Date(s.reportedAt)) throw new Error("The event can't have happened after it was reported");
-    s.occurredAt = d.toISOString();
-  }
+  const at = (v: string, what: string) => {
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime()) || d > now) throw new Error(`${what} must be a real time, not in the future`);
+    return d;
+  };
+  const occurred = t.occurredAt !== undefined ? at(t.occurredAt, "The event time") : new Date(s.occurredAt);
+  const reported = t.reportedAt !== undefined ? at(t.reportedAt, "The report time") : new Date(s.reportedAt);
+  if (t.reportedAt !== undefined && s.filedAt && reported > new Date(s.filedAt)) throw new Error("A paper report reaches the team before it is typed in, so its time can't be after the request was filed");
+  if (occurred > reported) throw new Error("The event can't have happened after it was reported");
   if (t.unit !== undefined) s.unit = t.unit.trim().slice(0, 80);
   if (t.type !== undefined) s.type = t.type;
   if (t.wideImpact !== undefined) s.wideImpact = t.wideImpact;
   if (t.grading !== undefined && t.grading !== s.grading) { s.grading = t.grading ?? undefined; s.gradedAt = t.grading ? now.toISOString() : undefined; }
+  if (t.gradedAt !== undefined) {
+    if (!s.grading) throw new Error("Choose a grading before giving its date");
+    const g = at(t.gradedAt, "The grading time");
+    if (g < reported) throw new Error("The grading can't come before the report reached the team");
+    s.gradedAt = g.toISOString();
+  }
+  if (s.gradedAt && new Date(s.gradedAt) < reported) throw new Error("The grading can't come before the report reached the team");
+  s.occurredAt = occurred.toISOString(); s.reportedAt = reported.toISOString();
   if (t.investigated !== undefined) s.investigatedAt = t.investigated ? (s.investigatedAt ?? now.toISOString()) : undefined;
   await kv.set(K(key), s);
   return s;

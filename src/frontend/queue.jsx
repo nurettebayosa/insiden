@@ -14,8 +14,8 @@ const head = {
 };
 
 function Settings() {
-  const [s, setS] = useState(null);
-  const [msg, setMsg] = useState(null);
+  const [s, setS] = useState(/** @type {any} */ (null));
+  const [msg, setMsg] = useState(/** @type {any} */ (null));
   useEffect(() => { invoke("getSettings").then(setS); }, []);
   if (!s) return null;
   const save = async () => {
@@ -45,8 +45,8 @@ function Settings() {
 }
 
 function Queue() {
-  const [rows, setRows] = useState(null);
-  const [error, setError] = useState(null);
+  const [rows, setRows] = useState(/** @type {any} */ (null));
+  const [error, setError] = useState(/** @type {any} */ (null));
   useEffect(() => { invoke("getQueue").then(setRows).catch(e => setError(e.message)); }, []);
 
   if (error) return <SectionMessage appearance="error" title="Couldn't load the incidents"><Text>{error}</Text></SectionMessage>;

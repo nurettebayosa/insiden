@@ -5,22 +5,40 @@ import ForgeReconciler, {
 import { invoke } from "@forge/bridge";
 import { GRADE_OPTIONS, StateLozenge, TYPE_OPTIONS, relative, when } from "./shared.jsx";
 
+const pad = n => String(n).padStart(2, "0");
+const split = iso => { const d = new Date(iso); return [`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, `${pad(d.getHours())}:${pad(d.getMinutes())}`]; };
+const join = (date, time) => new Date(`${date}T${time || "00:00"}`).toISOString();
+
+function When({ id, label, date, time, onChange }) {
+  return (
+    <Box>
+      <Label labelFor={`${id}-date`}>{label}</Label>
+      <Inline space="space.100">
+        <DatePicker id={`${id}-date`} value={date} onChange={v => onChange(v, time)} />
+        <TimePicker id={`${id}-time`} value={time} onChange={v => onChange(date, v)} />
+      </Inline>
+    </Box>
+  );
+}
+
 const KIND = { name: "a patient name", record: "a medical record number", nik: "a national ID number (NIK)", phone: "a phone number", birthdate: "a date of birth" };
 
 function Panel() {
-  const [inc, setInc] = useState(null);
-  const [form, setForm] = useState({});
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(null);
-  const [similar, setSimilar] = useState(null);
+  const [inc, setInc] = useState(/** @type {any} */ (null));
+  const [form, setForm] = useState(/** @type {any} */ ({}));
+  const [error, setError] = useState(/** @type {any} */ (null));
+  const [busy, setBusy] = useState(/** @type {any} */ (null));
+  const [similar, setSimilar] = useState(/** @type {any} */ (null));
 
   const load = v => {
     setInc(v);
-    const d = new Date(v.occurredAt);
-    const pad = n => String(n).padStart(2, "0");
+    const [date, time] = split(v.occurredAt);
+    const [rdate, rtime] = split(v.reportedAt);
+    const [gdate, gtime] = split(v.gradedAt ?? v.reportedAt);
     setForm({
       type: v.type ?? null, unit: v.unit ?? "", grading: v.grading ?? null, wideImpact: !!v.wideImpact, investigated: !!v.investigatedAt,
-      date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      date, time, rdate, rtime, gdate, gtime,
+      paper: !!v.filedAt && v.reportedAt !== v.filedAt,
     });
   };
   useEffect(() => { invoke("getIncident").then(load).catch(e => setError(e.message)); }, []);
@@ -31,14 +49,16 @@ function Panel() {
     setBusy(null);
   };
   const save = () => run("save", async () => {
-    const occurredAt = new Date(`${form.date}T${form.time || "00:00"}`).toISOString();
+    const sentinel = form.type === "SENTINEL";
     load(await invoke("saveTriage", {
-      type: form.type ?? undefined, unit: form.unit, grading: form.type === "SENTINEL" ? undefined : form.grading,
-      wideImpact: form.type === "SENTINEL" ? form.wideImpact : undefined, investigated: form.investigated, occurredAt,
+      type: form.type ?? undefined, unit: form.unit, grading: sentinel ? undefined : form.grading,
+      wideImpact: sentinel ? form.wideImpact : undefined, investigated: form.investigated, occurredAt: join(form.date, form.time),
+      reportedAt: form.paper ? join(form.rdate, form.rtime) : undefined,
+      gradedAt: form.paper && !sentinel && form.grading ? join(form.gdate, form.gtime) : undefined,
     }));
   });
   const findSimilar = () => run("similar", async () => setSimilar(await invoke("getSimilar")));
-  const draft = () => run("draft", async () => { const p = await invoke("draft"); setInc({ ...inc, page: { id: p.id, url: p.url } }); });
+  const draft = () => run("draft", async () => { const p = /** @type {any} */ (await invoke("draft")); setInc({ ...inc, page: { id: p.id, url: p.url } }); });
 
   if (error && !inc) return <SectionMessage appearance="error" title="Couldn't load this incident"><Text>{error}</Text></SectionMessage>;
   if (!inc) return <Spinner label="Loading the incident" />;
@@ -84,13 +104,16 @@ function Panel() {
           <Label labelFor="inc-unit">Unit or ward</Label>
           <Textfield id="inc-unit" value={form.unit} onChange={e => setForm({ ...form, unit: e.target.value })} placeholder="For example: Ward 3, ICU, Pharmacy" />
         </Box>
-        <Box>
-          <Label labelFor="inc-date">When it happened (the report clock runs from here)</Label>
-          <Inline space="space.100">
-            <DatePicker id="inc-date" value={form.date} onChange={v => setForm({ ...form, date: v })} />
-            <TimePicker id="inc-time" value={form.time} onChange={v => setForm({ ...form, time: v })} />
-          </Inline>
-        </Box>
+        <When id="inc" label="When it happened (the report clock runs from here)" date={form.date} time={form.time} onChange={(date, time) => setForm({ ...form, date, time })} />
+        <Checkbox label="Copied from a paper report form" isChecked={form.paper} onChange={e => setForm({ ...form, paper: e.target.checked })} />
+        {form.paper && (
+          <Stack space="space.100">
+            <When id="rep" label="When the paper form reached the patient-safety team" date={form.rdate} time={form.rtime} onChange={(rdate, rtime) => setForm({ ...form, rdate, rtime })} />
+            {form.type !== "SENTINEL" && form.grading && (
+              <When id="grd" label="When the team graded it (the investigation clock runs from here)" date={form.gdate} time={form.gtime} onChange={(gdate, gtime) => setForm({ ...form, gdate, gtime })} />
+            )}
+          </Stack>
+        )}
         <Checkbox label="Investigation finished" isChecked={form.investigated} onChange={e => setForm({ ...form, investigated: e.target.checked })} />
         {error && <SectionMessage appearance="error"><Text>{error}</Text></SectionMessage>}
         <Inline space="space.100">

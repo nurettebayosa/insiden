@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": false,
+    "allowJs": true,
+    "checkJs": true,
+    "jsx": "react-jsx"
+  },
+  "include": [
+    "src/frontend/**/*.jsx"
+  ]
+}
