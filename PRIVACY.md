@@ -5,12 +5,15 @@ Last updated: 12 December 2026
 Insiden is a Forge app for Jira Service Management, Confluence and Rovo. This page says what it stores and where.
 
 ## What the app stores
-For each request in the patient-safety project, the app stores:
+For each request in the incident project (the project where the queue page was first opened, or the one set under Settings), the app stores:
 - the issue key and id;
+- a copy of the request's summary and description text, used for the privacy check and to find similar incidents;
 - the time the request was created;
 - what the patient-safety team enters in the panel: incident type, grading, unit, event time, and, for paper reports, when the report arrived and when it was graded;
 - the results of the privacy check: the kind of identifier found, the matched text and where it is, so the panel can point the team to it;
-- the facility settings: time zone, timelines for yellow and red grading, Confluence space key.
+- the facility settings: time zone, timelines for yellow and red grading, Confluence space key, incident project key.
+
+Issues in other projects are not stored. Before the incident project is set, the app records every new issue it sees; open the queue page once in the incident project to set it.
 
 ## Where it is stored
 All of this is kept in Forge storage on Atlassian's platform, inside your Atlassian site. The app sends no data to servers outside Atlassian and calls no outside AI service.

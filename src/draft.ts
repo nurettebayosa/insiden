@@ -44,7 +44,7 @@ export function draftPage(r: Report, matches: (Match & { summary?: string })[] =
   p.push(`</tbody></table>`);
 
   p.push(`<h2>Has this happened before?</h2>`);
-  if (!matches.length) p.push(`<p>No similar report found in this project.</p>`);
+  if (!matches.length) p.push(`<p>No similar report found among the incidents recorded on this site.</p>`);
   else p.push(`<ul>${matches.map(m => `<li>${esc(m.key)}${m.summary ? ` “${esc(redact(m.summary))}”` : ""} (score ${m.score} of 12): ${esc(m.why.join(", "))}</li>`).join("")}</ul>`);
 
   p.push(`<h2>Timeline</h2><table><tbody><tr><th>Time</th><th>What happened</th><th>Source</th></tr><tr><td></td><td></td><td></td></tr></tbody></table>`);

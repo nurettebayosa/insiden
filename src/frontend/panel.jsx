@@ -62,6 +62,7 @@ function Panel() {
 
   if (error && !inc) return <SectionMessage appearance="error" title="Couldn't load this incident"><Text>{error}</Text></SectionMessage>;
   if (!inc) return <Spinner label="Loading the incident" />;
+  if (inc.outside) return <Text>Not a patient-safety incident: this panel only works in the incident project ({inc.projectKey}).</Text>;
 
   const kinds = [...new Set(inc.findings.map(f => f.kind))];
   return (

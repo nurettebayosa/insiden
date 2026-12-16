@@ -17,8 +17,25 @@ export type Stored = {
   findings: Finding[]; page?: { id: string; url: string };
 };
 
-export type AppSettings = Settings & { spaceKey: string; timeZone: string };
-export const DEFAULT_APP_SETTINGS: AppSettings = { ...DEFAULT_SETTINGS, spaceKey: "PS", timeZone: DEFAULT_ZONE };
+/** projectKey: the JSM project that holds incident reports. Empty until the queue page is first opened there. */
+export type AppSettings = Settings & { spaceKey: string; timeZone: string; projectKey: string };
+export const DEFAULT_APP_SETTINGS: AppSettings = { ...DEFAULT_SETTINGS, spaceKey: "PS", timeZone: DEFAULT_ZONE, projectKey: "" };
+
+/** True when the issue belongs to the incident project (or no project is set yet). */
+export function inProject(key: string, set: Pick<AppSettings, "projectKey">): boolean {
+  return !set.projectKey || key.toUpperCase().startsWith(`${set.projectKey.toUpperCase()}-`);
+}
+
+/** Keeps only the items the person asking may open in Jira. canSee is checked a few keys at a time. */
+export async function onlyVisible<T extends { key: string }>(items: T[], canSee: (key: string) => Promise<boolean>, batch = 10): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < items.length; i += batch) {
+    const part = items.slice(i, i + batch);
+    const ok = await Promise.all(part.map(x => canSee(x.key).catch(() => false)));
+    part.forEach((x, j) => { if (ok[j]) out.push(x); });
+  }
+  return out;
+}
 
 export interface KV {
   get<T>(key: string): Promise<T | undefined>;
@@ -141,8 +158,10 @@ export function view(s: Stored, now: Date, set: Settings = DEFAULT_SETTINGS): In
 /** Overdue first, then high-risk incidents with no timeline set, then open ones by due time; finished ones last. */
 export async function queue(kv: KV, now = new Date()): Promise<IncidentView[]> {
   const set = await settings(kv);
-  const all = (await kv.list<Stored>("inc:")).map(s => view(s, now, set));
-  const rank = (v: IncidentView) => v.nextDue ? (Date.parse(v.nextDue) < now.getTime() ? 0 : 2) : v.noClock ? 1 : 3;
+  const all = (await kv.list<Stored>("inc:")).filter(s => inProject(s.key, set)).map(s => view(s, now, set));
+  // Overdue, then reports nobody has verified yet (their clock can't start until someone does),
+  // then high-risk ones with no timeline, then the nearest deadline, then finished ones.
+  const rank = (v: IncidentView) => v.nextDue ? (Date.parse(v.nextDue) < now.getTime() ? 0 : 3) : !v.type ? 1 : v.noClock ? 2 : 4;
   return all.sort((a, b) => rank(a) - rank(b) || (a.nextDue ? Date.parse(a.nextDue) : 0) - (b.nextDue ? Date.parse(b.nextDue) : 0));
 }
 
@@ -150,7 +169,8 @@ export async function queue(kv: KV, now = new Date()): Promise<IncidentView[]> {
 export type SimilarMatch = Match & { summary: string };
 
 export async function similarTo(kv: KV, key: string, limit = 5): Promise<SimilarMatch[]> {
-  const all = await kv.list<Stored>("inc:");
+  const set = await settings(kv);
+  const all = (await kv.list<Stored>("inc:")).filter(s => s.key === key || inProject(s.key, set));
   const me = all.find(s => s.key === key);
   if (!me) throw new Error(`No incident ${key}`);
   const past: Past[] = all.filter(s => s.key !== key && s.type)

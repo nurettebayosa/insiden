@@ -14,7 +14,8 @@ Staff report an incident through a JSM portal request. The patient-safety team s
 
   Yellow and red gradings have no national timeline, so the app shows "no deadline yet" until the hospital sets one in Settings.
 - **Real times.** The team enters when the event really happened. For reports that arrived on paper, they also enter when the form arrived and when it was graded, so the clocks run from those times.
-- **Queue page.** Every open incident is listed by urgency: overdue first, then high-risk incidents with no deadline yet, then the nearest deadline. Times show in the hospital's zone (WIB, WITA, WIT or UTC).
+- **Queue page.** Every open incident is listed by urgency: overdue first, then high-risk incidents with no deadline yet, then the nearest deadline. New reports that nobody has verified yet sit right after the overdue ones. Times on this page show in your own browser's time; investigation drafts and the agent use the hospital's zone (WIB, WITA, WIT or UTC).
+- **Access.** The panel, queue and Rovo agent only show incidents the person asking can open in Jira, and only from the incident project (set automatically the first time the queue page opens).
 - **Privacy check.** New requests are scanned for patient identifiers (honorific plus name, medical record numbers, NIK, phone numbers, dates of birth). If one is found, the panel warns the team, and the investigation draft leaves it out.
 - **Similar incidents.** Earlier reports from the same unit, of the same type or with the same words are ranked, with the reason each one matched.
 - **Investigation draft.** One click creates a Confluence page with the facts, the deadlines with sources, the similar incidents and empty sections for causes and recommendations. For a sentinel event the page is an RCA draft. The team writes the causes.

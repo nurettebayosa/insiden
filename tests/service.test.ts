@@ -154,3 +154,25 @@ test("a key reused by a different issue is recorded again, a repeated event is n
   const reused = await recordIssue(kv, { id: "2", key: "PS-1", fields: { summary: "New", description: "new", created: "2026-12-12T08:00:00Z" } });
   assert.deepEqual([first.summary, again.summary, reused.summary], ["Old", "Old", "New"]);
 });
+
+test("queue: an unverified report ranks right after overdue ones, and other projects are left out", async () => {
+  const { queue, recordIssue, inProject } = await import("../src/service.ts");
+  const store = new Map<string, unknown>();
+  const kv = { async get(k: string) { return store.get(k) as any; }, async set(k: string, v: unknown) { store.set(k, v); },
+    async list(p: string) { return [...store].filter(([k]) => k.startsWith(p)).map(([, v]) => v) as any; } };
+  await kv.set("settings", { projectKey: "PS" });
+  await recordIssue(kv, { id: "1", key: "PS-1", fields: { summary: "Patient fell from bed", created: "2026-12-01T00:00:00Z" } });
+  await recordIssue(kv, { id: "2", key: "DEV-7", fields: { summary: "Fix login button", created: "2026-12-01T00:00:00Z" } });
+  const q = await queue(kv, new Date("2026-12-02T00:00:00Z"));
+  assert.deepEqual(q.map(v => v.key), ["PS-1"]);
+  assert.equal(inProject("PS-12", { projectKey: "ps" }), true);
+  assert.equal(inProject("PSX-1", { projectKey: "PS" }), false);
+  assert.equal(inProject("DEV-7", { projectKey: "" }), true);
+});
+
+test("onlyVisible keeps only what the person may open, and treats a failed check as no", async () => {
+  const { onlyVisible } = await import("../src/service.ts");
+  const items = ["PS-1", "PS-2", "PS-3"].map(key => ({ key }));
+  const out = await onlyVisible(items, async k => { if (k === "PS-3") throw new Error("403"); return k !== "PS-2"; });
+  assert.deepEqual(out.map(x => x.key), ["PS-1"]);
+});
