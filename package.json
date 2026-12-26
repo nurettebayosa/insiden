@@ -17,5 +17,8 @@
   "devDependencies": {
     "@types/node": "^24.19.5",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "prosemirror-view": "^1.42.3"
   }
 }
